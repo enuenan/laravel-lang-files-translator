@@ -41,22 +41,29 @@ class TranslateService
         return $this->getFiles($this->getTranslateLocalPath());
     }
     
-    private function filePutContent(string $translatedData, string $file): void
+    private function filePutContent(string $translatedData, SplFileInfo $file): void
     {
-        $folderPath = lang_path($this->translate_to);
-        $fileName = pathinfo($file, PATHINFO_FILENAME) . '.php';
-        
-        if (!File::isDirectory($folderPath)) {
-            File::makeDirectory($folderPath, 0755, true);
+        $sourceBase = rtrim($this->getTranslateLocalPath(), DIRECTORY_SEPARATOR);
+
+        // relative directory inside lang/{from}
+        $relativeDir = ltrim(str_replace($sourceBase, '', $file->getPath()), DIRECTORY_SEPARATOR);
+
+        // target dir lang/{to}/{relativeDir}
+        $targetDir = lang_path($this->translate_to . ($relativeDir ? DIRECTORY_SEPARATOR . $relativeDir : ''));
+
+        if (!File::isDirectory($targetDir)) {
+            File::makeDirectory($targetDir, 0755, true);
         }
-        
-        $filePath = $folderPath . DIRECTORY_SEPARATOR . $fileName;
+
+        $fileName = pathinfo($file->getFilename(), PATHINFO_FILENAME) . '.php';
+        $filePath = $targetDir . DIRECTORY_SEPARATOR . $fileName;
+
         File::put($filePath, $translatedData);
     }
     
     private function getTranslatedData(SplFileInfo $file): string
     {
-        $translatedData = var_export($this->translateLangFiles(include $file), "false");
+        $translatedData = var_export($this->translateLangFiles(include $file->getRealPath()), true);
         return $this->addPhpSyntax($translatedData);
     }
     
@@ -130,9 +137,10 @@ class TranslateService
     }
     
     //helpers
-    private function getFiles(string $path = null): array
+    private function getFiles(string $path = ''): array
     {
-        return File::files($path);
+        // Recursive
+        return File::allFiles($path);
     }
     
     private function getTranslateLocalPath(): string
